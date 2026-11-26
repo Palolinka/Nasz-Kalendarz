@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f4f0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kalendarz">
+<title>Kalendarz wspólny</title>
+<style>
+:root{
+  --bg:#f6f4f0; --card:#ffffff; --ink:#1f2328; --muted:#6b7280; --line:#e4e0d8; --lane:#f1eee8;
+  --on:#4ea8de; --ja:#f5b8cb; --ja-ink:#6b2c43; --razem:#b39af0; --razem-ink:#2b1d57; --today:#1f2328; --other:#faf9f6;
+  --ok:#2e9e6a; --warn:#c98a12;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16181c; --card:#1e2126; --ink:#eceff3; --muted:#9aa3ae; --line:#2e333a; --lane:#262a30;
+    --on:#6cbbea; --ja:#f7c4d4; --razem:#c4b0f7; --today:#eceff3; --other:#1a1c20;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16181c; --card:#1e2126; --ink:#eceff3; --muted:#9aa3ae; --line:#2e333a; --lane:#262a30;
+  --on:#6cbbea; --ja:#f7c4d4; --razem:#c4b0f7; --today:#eceff3; --other:#1a1c20;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+header h1{font-size:22px;margin:0 auto 0 0;font-weight:650;text-transform:capitalize}
+button,select,input{font:inherit;color:inherit}
+.btn{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.small{font-size:12px;padding:3px 8px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted);margin-bottom:10px}
+.legend i{display:inline-block;width:18px;height:8px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.legend label{display:flex;align-items:center;gap:5px;cursor:pointer;margin-left:auto}
+
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.dow{padding:6px 8px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);text-align:left}
+.day{min-height:96px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px 0 6px;cursor:pointer;display:flex;flex-direction:column;position:relative}
+.day:nth-child(7n){border-right:none}
+.day.other{background:var(--other)}
+.day.other .num{opacity:.4}
+.day.sel{outline:2px solid var(--razem);outline-offset:-2px}
+.num{font-size:13px;font-weight:600;padding:0 8px;height:22px;display:flex;align-items:center}
+.day.today .num span{background:var(--today);color:var(--bg);border-radius:999px;padding:1px 7px}
+.lanes{display:flex;flex-direction:column;gap:4px;margin-top:auto}
+.lane{position:relative;height:16px;background:var(--lane);
+  background-image:linear-gradient(to right,transparent calc(50% - .5px),var(--line) calc(50% - .5px),var(--line) calc(50% + .5px),transparent calc(50% + .5px))}
+.seg{position:absolute;top:0;bottom:0;border-radius:4px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:16px;color:#fff;font-weight:600;padding:0 3px}
+.seg.cl{border-top-left-radius:0;border-bottom-left-radius:0}
+.seg.cr{border-top-right-radius:0;border-bottom-right-radius:0}
+.seg.on{background:var(--on)}
+.seg.ja{background:var(--ja);color:var(--ja-ink)}
+.seg.razem{background:var(--razem);color:var(--razem-ink)}
+.seg .r{position:absolute;right:3px;top:0}
+body.hide-ja .lane.ja{display:none}
+
+.panel{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h2{font-size:16px;margin:0 0 10px}
+.ev{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.ev:first-of-type{border-top:none}
+.ev .dot{width:10px;height:10px;border-radius:3px;margin-top:5px;flex:none}
+.ev .t{flex:1;min-width:0}
+.ev .t small{color:var(--muted);display:block}
+.ev .act{display:flex;gap:4px}
+.ev .act button{background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;padding:2px 4px}
+.ev .act button:hover{color:var(--ink)}
+.empty{color:var(--muted);font-size:14px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+form label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
+form .full{grid-column:1/-1}
+form input,form select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 8px;min-width:0}
+.who{display:flex;gap:6px}
+.who label{flex:1;flex-direction:row;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:7px;cursor:pointer;color:var(--ink);font-size:14px}
+.who input{display:none}
+.who label:has(input:checked){border-color:var(--ink);font-weight:600}
+.who .dot{width:10px;height:10px;border-radius:3px}
+.foot{font-size:12px;color:var(--muted);margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.status{display:inline-flex;align-items:center;gap:6px}
+.status::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.status.ok::before{background:var(--ok)}
+.status.warn::before{background:var(--warn)}
+
+@media (max-width:640px){
+  .wrap{padding:12px 8px}
+  .day{min-height:74px}
+  .num{padding:0 4px;font-size:12px}
+  .lane{height:12px}
+  .seg{font-size:0;padding:0}
+  .lanes{gap:3px}
+  .panel{grid-template-columns:minmax(0,1fr)}
+  .legend label{margin-left:0}
+  .dow{padding:6px 4px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title"></h1>
+    <button class="btn" id="prev" aria-label="Poprzedni miesiąc">‹</button>
+    <button class="btn" id="todayBtn">Dziś</button>
+    <button class="btn" id="next" aria-label="Następny miesiąc">›</button>
+  </header>
+  <div class="legend">
+    <span><i style="background:var(--on)"></i>Nataniel — dyżur / praca</span>
+    <span><i style="background:var(--ja)"></i>Paulina — praca</span>
+    <span><i style="background:var(--razem)"></i>Razem / plany</span>
+    <span>Pasek: lewa krawędź 0:00, kreska 12:00, prawa 24:00</span>
+    <label><input type="checkbox" id="showJa" checked> pokaż pasek Pauliny</label>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <div class="panel">
+    <div class="card">
+      <h2 id="dayTitle"></h2>
+      <div id="dayList"></div>
+    </div>
+    <div class="card">
+      <h2 id="formTitle">Dodaj wpis</h2>
+      <form id="form">
+        <div class="who full">
+          <label><input type="radio" name="who" value="on" checked><i class="dot" style="background:var(--on)"></i>Nataniel</label>
+          <label><input type="radio" name="who" value="ja"><i class="dot" style="background:var(--ja)"></i>Paulina</label>
+          <label><input type="radio" name="who" value="razem"><i class="dot" style="background:var(--razem)"></i>Razem</label>
+        </div>
+        <label class="full">Nazwa<input name="title" placeholder="np. Dyżur, Praca, Kino" required maxlength="80"></label>
+        <label>Początek — dzień<input type="date" name="sd" required></label>
+        <label>godzina<input type="time" name="st" value="12:00" required></label>
+        <label>Koniec — dzień<input type="date" name="ed" required></label>
+        <label>godzina<input type="time" name="et" value="12:00" required></label>
+        <label class="full">Powtórz
+          <select name="rep">
+            <option value="0">nie powtarzaj</option>
+            <option value="w2">co 2 tygodnie (4 razy)</option>
+            <option value="w1">co tydzień (4 razy)</option>
+            <option value="wd">każdy dzień roboczy do końca miesiąca</option>
+          </select>
+        </label>
+        <div class="full" style="display:flex;gap:8px">
+          <button class="btn primary" type="submit">Zapisz</button>
+          <button class="btn" type="button" id="cancelEdit" hidden>Anuluj edycję</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div class="foot">
+    <span class="status" id="status">łączenie…</span>
+    <button class="btn small" id="copyLink">Skopiuj link do kalendarza</button>
+    <span id="localTools" hidden>
+      <button class="btn small" id="sample">Wczytaj przykład</button>
+      <button class="btn small" id="reset">Wyczyść wszystko</button>
+    </span>
+  </div>
+</div>
+
+<script type="module">
+/* ====== USTAWIENIA ======
+   Wklej tu konfigurację z Firebase (Ustawienia projektu → Twoje aplikacje → Konfiguracja SDK).
+   Dopóki jest null, kalendarz działa lokalnie: wpisy zapisują się tylko w tej przeglądarce. */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAT_bMkIPkU0NTiO1HUS2_1jF8VH-IS5sY",
+  authDomain: "nasz-kalendarz-d3795.firebaseapp.com",
+  projectId: "nasz-kalendarz-d3795",
+  storageBucket: "nasz-kalendarz-d3795.firebasestorage.app",
+  messagingSenderId: "276976555937",
+  appId: "1:276976555937:web:d7ace81f300b96ba921de0"
+};
+/* ======================== */
+
+const MONTHS=['styczeń','luty','marzec','kwiecień','maj','czerwiec','lipiec','sierpień','wrzesień','październik','listopad','grudzień'];
+const DOW=['pn','wt','śr','cz','pt','so','nd'];
+const DOWL=['niedziela','poniedziałek','wtorek','środa','czwartek','piątek','sobota'];
+const LANES=['on','ja','razem'];
+const NAMES={on:'Nataniel',ja:'Paulina',razem:'Razem'};
+const DEFAULTS={on:['12:00','12:00',1],ja:['07:00','15:00',0],razem:['18:00','21:00',0]}; // godz. od, do, +dni
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const hm=d=>`${d.getHours()}:${pad(d.getMinutes())}`;
+const hh=d=>d.getMinutes()?hm(d):String(d.getHours());
+const short=d=>`${DOW[(d.getDay()+6)%7]} ${d.getDate()}.${pad(d.getMonth()+1)}`;
+const at=(y,m,d,h=0,mi=0)=>new Date(y,m,d,h,mi);
+const uid=()=>{const a=new Uint8Array(10);crypto.getRandomValues(a);return [...a].map(x=>x.toString(36).padStart(2,'0')).join('').slice(0,16)};
+const $=id=>document.getElementById(id);
+
+let events=[], view, selected, editId=null;
+
+/* ---- klucz kalendarza w linku (#k=...) ---- */
+function calKey(){
+  const m=location.hash.match(/k=([a-z0-9]{24,})/);
+  if(m){ try{localStorage.setItem('kalendarz-wspolny-klucz',m[1])}catch(e){} return m[1]; }
+  let k=null; try{k=localStorage.getItem('kalendarz-wspolny-klucz')}catch(e){}
+  if(!k){ k=''; while(k.length<28) k+=uid(); k=k.slice(0,28); try{localStorage.setItem('kalendarz-wspolny-klucz',k)}catch(e){} }
+  try{history.replaceState(null,'',`#k=${k}`)}catch(e){location.hash=`k=${k}`}
+  return k;
+}
+
+/* ---- zapis: lokalny albo Firebase ---- */
+const fromRaw=r=>({id:r.id,who:r.who,title:r.title,start:new Date(r.start),end:new Date(r.end)});
+const toRaw=e=>({who:e.who,title:e.title,start:e.start.toISOString(),end:e.end.toISOString()});
+const store={
+  mode:'local',
+  async init(){
+    if(!FIREBASE_CONFIG){ this.local(); return; }
+    try{
+      const V='10.12.2';
+      const app=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+      const fs=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+      const db=fs.initializeFirestore(app.initializeApp(FIREBASE_CONFIG),{localCache:fs.persistentLocalCache({tabManager:fs.persistentMultipleTabManager()})});
+      this.fs=fs; this.col=fs.collection(db,'kalendarze',calKey(),'wpisy'); this.db=db; this.mode='cloud';
+      setStatus('łączenie…','');
+      fs.onSnapshot(this.col,{includeMetadataChanges:true},snap=>{
+        events=snap.docs.map(d=>fromRaw({id:d.id,...d.data()}));
+        setStatus(snap.metadata.fromCache?'bez internetu — zmiany wyślą się później':'zapisuje się wspólnie',snap.metadata.fromCache?'warn':'ok');
+        render();
+      },err=>setStatus('błąd połączenia: '+err.code,'warn'));
+    }catch(err){ console.error(err); setStatus('nie udało się połączyć z bazą — tryb lokalny','warn'); this.local(); }
+  },
+  local(){
+    this.mode='local'; $('localTools').hidden=false;
+    try{const s=localStorage.getItem(this.lkey()); if(s) events=JSON.parse(s).map(fromRaw); else sample();}catch(e){sample()}
+    setStatus('tryb lokalny — wpisy tylko w tej przeglądarce','warn'); render();
+  },
+  lkey(){return 'kalendarz-wspolny-'+calKey()},
+  saveLocal(){ try{localStorage.setItem(this.lkey(),JSON.stringify(events.map(e=>({id:e.id,...toRaw(e)}))))}catch(e){} },
+  async put(list){
+    if(this.mode==='local'){ for(const e of list){const i=events.findIndex(x=>x.id===e.id); if(i>=0) events[i]=e; else events.push(e)} this.saveLocal(); render(); return; }
+    const b=this.fs.writeBatch(this.db);
+    for(const e of list) b.set(this.fs.doc(this.col,e.id),toRaw(e));
+    await b.commit().catch(err=>alert('Nie zapisano: '+err.code));
+  },
+  async del(id){
+    if(this.mode==='local'){ events=events.filter(e=>e.id!==id); this.saveLocal(); render(); return; }
+    await this.fs.deleteDoc(this.fs.doc(this.col,id)).catch(err=>alert('Nie usunięto: '+err.code));
+  }
+};
+function setStatus(t,c){ const s=$('status'); s.textContent=t; s.className='status '+c; }
+
+function sample(){
+  const now=new Date(), y=now.getFullYear(), m=now.getMonth();
+  const off=(at(y,m,1).getDay()+6)%7, mon0=at(y,m,1-off), E=[];
+  const add=(who,title,s,e)=>E.push({id:uid(),who,title,start:s,end:e});
+  for(let w=0;w<6;w++){
+    const D=(d,h)=>at(mon0.getFullYear(),mon0.getMonth(),mon0.getDate()+w*7+d,h);
+    if(w%2===0){ add('on','Dyżur',D(1,12),D(2,12)); add('on','Dyżur weekendowy',D(4,12),D(7,8)); add('razem','Kino',D(2,19),D(2,22)); }
+    else{ add('on','Praca',D(1,8),D(1,16)); add('on','Praca',D(2,8),D(2,16)); add('on','Dyżur',D(3,12),D(4,12)); add('razem','Wyjazd',D(5,9),D(6,18)); }
+    for(let d=0;d<5;d++) add('ja','Praca',D(d,7),D(d,15));
+  }
+  events=E; store.saveLocal();
+}
+
+/* ---- widok ---- */
+function segmentsFor(day){
+  const ds=at(day.getFullYear(),day.getMonth(),day.getDate()), de=at(day.getFullYear(),day.getMonth(),day.getDate()+1);
+  const len=de-ds, out={on:[],ja:[],razem:[]};
+  for(const e of events){
+    if(!out[e.who]||e.end<=ds||e.start>=de) continue;
+    const s=Math.max(e.start,ds), f=Math.min(e.end,de);
+    out[e.who].push({e,left:(s-ds)/len*100,width:(f-s)/len*100,startsHere:e.start>=ds,endsHere:e.end<=de});
+  }
+  return out;
+}
+
+function render(){
+  const y=view.getFullYear(), m=view.getMonth();
+  $('title').textContent=`${MONTHS[m]} ${y}`;
+  const g=$('grid'); g.innerHTML='';
+  DOW.forEach(d=>{const h=document.createElement('div');h.className='dow';h.textContent=d;g.appendChild(h)});
+  const off=(at(y,m,1).getDay()+6)%7, days=new Date(y,m+1,0).getDate();
+  const cells=Math.ceil((off+days)/7)*7, todayIso=iso(new Date());
+  for(let i=0;i<cells;i++){
+    const d=at(y,m,1-off+i), c=document.createElement('div');
+    c.className='day'+(d.getMonth()!==m?' other':'')+(iso(d)===todayIso?' today':'')+(iso(d)===iso(selected)?' sel':'');
+    c.innerHTML=`<div class="num"><span>${d.getDate()}</span></div>`;
+    const lanes=document.createElement('div'); lanes.className='lanes';
+    const segs=segmentsFor(d);
+    for(const k of LANES){
+      const l=document.createElement('div'); l.className='lane '+k;
+      for(const s of segs[k]){
+        const b=document.createElement('div');
+        b.className=`seg ${k}${s.startsHere?'':' cl'}${s.endsHere?'':' cr'}`;
+        b.style.left=s.left+'%'; b.style.width=`calc(${s.width}% + ${s.endsHere?0:1}px)`;
+        b.title=`${s.e.title}: ${short(s.e.start)} ${hm(s.e.start)} → ${short(s.e.end)} ${hm(s.e.end)}`;
+        if(s.width>=22){
+          if(s.startsHere&&s.endsHere) b.textContent=`${hh(s.e.start)}–${hh(s.e.end)}`;
+          else if(s.startsHere) b.textContent=hm(s.e.start);
+          else if(s.endsHere) b.innerHTML=`<span class="r">${hm(s.e.end)}</span>`;
+        }
+        l.appendChild(b);
+      }
+      lanes.appendChild(l);
+    }
+    c.appendChild(lanes);
+    c.onclick=()=>{selected=d; if(!editId) prefill(); render()};
+    g.appendChild(c);
+  }
+  renderDay();
+}
+
+function renderDay(){
+  const d=selected;
+  $('dayTitle').textContent=`${DOWL[d.getDay()]} ${d.getDate()}.${pad(d.getMonth()+1)}.${d.getFullYear()}`;
+  const ds=at(d.getFullYear(),d.getMonth(),d.getDate()), de=at(d.getFullYear(),d.getMonth(),d.getDate()+1);
+  const list=events.filter(e=>e.end>ds&&e.start<de).sort((a,b)=>LANES.indexOf(a.who)-LANES.indexOf(b.who)||a.start-b.start);
+  const box=$('dayList');
+  if(!list.length){box.innerHTML='<p class="empty">Nic nie zaplanowano.</p>';return}
+  box.innerHTML='';
+  for(const e of list){
+    const r=document.createElement('div'); r.className='ev';
+    const same=iso(e.start)===iso(e.end);
+    r.innerHTML=`<span class="dot" style="background:var(--${e.who})"></span>
+      <div class="t"><b></b><small>${NAMES[e.who]} · ${same?`${hm(e.start)}–${hm(e.end)}`:`${short(e.start)} ${hm(e.start)} → ${short(e.end)} ${hm(e.end)}`}</small></div>
+      <div class="act"><button data-a="edit">edytuj</button><button data-a="del">usuń</button></div>`;
+    r.querySelector('b').textContent=e.title;
+    r.querySelector('[data-a=edit]').onclick=()=>startEdit(e);
+    r.querySelector('[data-a=del]').onclick=()=>{ if(confirm(`Usunąć „${e.title}”?`)) store.del(e.id) };
+    box.appendChild(r);
+  }
+}
+
+/* ---- formularz ---- */
+const F=$('form');
+function prefill(){
+  const [st,et,plus]=DEFAULTS[F.who.value], d=selected;
+  F.sd.value=iso(d); F.ed.value=iso(at(d.getFullYear(),d.getMonth(),d.getDate()+plus));
+  F.st.value=st; F.et.value=et;
+  if(F.who.value==='ja'&&!F.title.value) F.title.value='Praca';
+}
+F.addEventListener('change',e=>{ if(e.target.name==='who'&&!editId) prefill() });
+function startEdit(e){
+  editId=e.id; F.who.value=e.who; F.title.value=e.title;
+  F.sd.value=iso(e.start); F.st.value=`${pad(e.start.getHours())}:${pad(e.start.getMinutes())}`;
+  F.ed.value=iso(e.end); F.et.value=`${pad(e.end.getHours())}:${pad(e.end.getMinutes())}`;
+  F.rep.value='0'; F.rep.disabled=true;
+  $('formTitle').textContent='Edytuj wpis'; $('cancelEdit').hidden=false;
+  F.scrollIntoView({behavior:'smooth',block:'center'});
+}
+function endEdit(){editId=null;F.rep.disabled=false;$('formTitle').textContent='Dodaj wpis';$('cancelEdit').hidden=true}
+$('cancelEdit').onclick=()=>{endEdit();F.reset();prefill()};
+F.onsubmit=ev=>{
+  ev.preventDefault();
+  const mk=(d,t)=>{const [Y,M,D]=d.split('-').map(Number),[h,mi]=t.split(':').map(Number);return at(Y,M-1,D,h,mi)};
+  const s=mk(F.sd.value,F.st.value), e=mk(F.ed.value,F.et.value);
+  if(e<=s){alert('Koniec musi być później niż początek.');return}
+  const base={who:F.who.value,title:F.title.value.trim()};
+  const out=[];
+  if(editId){ out.push({id:editId,...base,start:s,end:e}); endEdit(); }
+  else{
+    const shift=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+    const r=F.rep.value, pairs=[];
+    if(r==='0') pairs.push([s,e]);
+    if(r==='w1'||r==='w2'){const step=r==='w1'?7:14;for(let i=0;i<4;i++) pairs.push([shift(s,i*step),shift(e,i*step)])}
+    if(r==='wd'){const last=new Date(s.getFullYear(),s.getMonth()+1,0).getDate();
+      for(let i=0;s.getDate()+i<=last;i++){const a=shift(s,i),wd=a.getDay();if(wd>0&&wd<6) pairs.push([a,shift(e,i)])}}
+    for(const [a,b] of pairs) out.push({id:uid(),...base,start:a,end:b});
+  }
+  store.put(out);
+  F.title.value=''; prefill();
+};
+
+/* ---- przyciski ---- */
+$('prev').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);render()};
+$('next').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);render()};
+$('todayBtn').onclick=()=>{const t=new Date();view=new Date(t.getFullYear(),t.getMonth(),1);selected=t;prefill();render()};
+$('reset').onclick=()=>{if(confirm('Usunąć wszystkie wpisy z tej przeglądarki?')){events=[];store.saveLocal();render()}};
+$('sample').onclick=()=>{sample();render()};
+$('copyLink').onclick=async()=>{
+  try{await navigator.clipboard.writeText(location.href);setStatus('link skopiowany — wyślij go Natanielowi','ok')}
+  catch(e){prompt('Skopiuj ten link:',location.href)}
+};
+const showJa=$('showJa');
+try{showJa.checked=localStorage.getItem('kalendarz-wspolny-ja')!=='0'}catch(e){}
+const applyJa=()=>{document.body.classList.toggle('hide-ja',!showJa.checked);try{localStorage.setItem('kalendarz-wspolny-ja',showJa.checked?'1':'0')}catch(e){}};
+showJa.onchange=applyJa;
+
+const t=new Date(); view=new Date(t.getFullYear(),t.getMonth(),1); selected=t;
+calKey(); applyJa(); prefill(); render();
+store.init();
+</script>
+</body>
+</html>
